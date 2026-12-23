@@ -20,6 +20,10 @@ It is not hardened for hostile networks:
   Any auth scheme you declare is reported by `summary` and otherwise ignored.
 - Generated data is fake. Do not treat it as a source of secrets, and do not point
   production traffic at the mock.
+- The console at `/__mock` displays spec titles, summaries and descriptions. Those
+  strings are escaped and written as text, never as HTML, and the page loads no
+  external script, font or stylesheet — but the console is still served to anyone
+  who can reach the port, exactly like the mock itself.
 
 ## Reporting a vulnerability
 

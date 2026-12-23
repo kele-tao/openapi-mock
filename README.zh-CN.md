@@ -2,15 +2,15 @@
 
 [English](README.md) | **简体中文**
 
-把任何一份 OpenAPI 3 文档变成一个正在运行、符合契约（contract）、结果确定的 mock API —— 一条命令、零依赖，
-而且请求校验会明确告诉你究竟是哪个字段错了。
+把任何一份 OpenAPI 3 文档变成一个正在运行、符合契约（contract）、结果确定的 mock API —— 一条命令、零依赖、
+自带浏览器控制台，而且请求校验会明确告诉你究竟是哪个字段错了。
 
 ![openapi-mock summary](docs/screenshot.png)
 
 [![ci](https://github.com/kele-tao/openapi-mock/actions/workflows/ci.yml/badge.svg)](https://github.com/kele-tao/openapi-mock/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
-![tests](https://img.shields.io/badge/tests-139%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-170%20passing-brightgreen)
 ![dependencies](https://img.shields.io/badge/runtime%20deps-0-brightgreen)
 
 ---
@@ -28,17 +28,22 @@ spec 变了，重启进程即可。没有东西需要维护，也没有东西会
 ```console
 $ pip install -e .
 $ openapi-mock serve examples/petstore.json --seed 42
-openapi-mock  Petstore Orders API v1.4.0
+
+  openapi-mock  ·  Petstore Orders API v1.4.0  ·  OpenAPI 3.0.3
   17 operations from examples\petstore.json
   seed 42
-  http://127.0.0.1:8787
-    GET    http://127.0.0.1:8787/customers  -> listCustomers
-    POST   http://127.0.0.1:8787/customers  -> createCustomer
-    GET    http://127.0.0.1:8787/health  -> health
-    GET    http://127.0.0.1:8787/orders  -> listOrders
-    POST   http://127.0.0.1:8787/orders  -> createOrder
-    GET    http://127.0.0.1:8787/pets  -> listPets
-    ... 11 more
+
+  mock     http://127.0.0.1:8787
+  console  http://127.0.0.1:8787/__mock
+
+  GET    http://127.0.0.1:8787/customers  -> listCustomers
+  POST   http://127.0.0.1:8787/customers  -> createCustomer
+  GET    http://127.0.0.1:8787/health  -> health
+  GET    http://127.0.0.1:8787/orders  -> listOrders
+  POST   http://127.0.0.1:8787/orders  -> createOrder
+  GET    http://127.0.0.1:8787/pets  -> listPets
+  ... 11 more
+
   ctrl-c to stop
 ```
 
@@ -66,6 +71,9 @@ openapi-mock  Petstore Orders API v1.4.0
 - **注入那些无聊的现实**：`--latency 50`、`--error-rate 0.1`、
   `--cors`、`--stateful`（POST 之后 GET 返回你刚创建的东西）、
   `--record`（把每个请求追加写进 JSONL 日志）。
+- **在 `/__mock` 提供浏览器控制台**：可搜索的端点列表、用 schema 样例预填好的
+  试调表单、生成的示例响应和 cURL 预览 —— 一个自包含的 HTML 页面，没有 CDN，
+  也没有构建步骤。
 - **重放请求日志**，用 `validate`，于是这份 mock 同时充当客户端的测试替身：
   它告诉你哪些调用真实 API 会拒绝。
 - **给一份 spec 出摘要**：带 operation id、认证方案、
@@ -92,17 +100,17 @@ pip install -e ".[dev]"     # plus pytest and ruff, to hack on it
 
 ```console
 $ openapi-mock summary examples/petstore.json
-Petstore Orders API  v1.4.0  OpenAPI 3.0.3  examples/petstore.json
+Petstore Orders API  ·  v1.4.0  ·  OpenAPI 3.0.3  ·  examples\petstore.json
 
   METHOD  PATH                               OPERATION ID           AUTH        RESPONSE             COMPLEXITY
-  ------  ---------------------------------  ---------------------  ----------  -------------------  ----------
+  ──────  ─────────────────────────────────  ─────────────────────  ──────────  ───────────────────  ──────────
   GET     /customers                         listCustomers          bearerAuth  200 object:2         76
   POST    /customers                         createCustomer         bearerAuth  201 object:6         67
   GET     /health                            health                 -           200 object:3         13
   GET     /orders                            listOrders             bearerAuth  200 object:2         89
-  POST    /orders                            createOrder           bearerAuth  201 object:8         109
+  POST    /orders                            createOrder            bearerAuth  201 object:8         109
   GET     /pets                              listPets               -           200 object:3         177
-  POST    /pets                              createPet             bearerAuth  201 object:11        162
+  POST    /pets                              createPet              bearerAuth  201 object:11        162
   GET     /search                            searchCatalogue        bearerAuth  200 object:3         290
   POST    /uploads                           uploadPhoto            bearerAuth  201 object:3         20
   GET     /customers/{customerId}            getCustomer            bearerAuth  200 object:6         55
@@ -111,14 +119,16 @@ Petstore Orders API  v1.4.0  OpenAPI 3.0.3  examples/petstore.json
   POST    /orders/{orderId}/items            addOrderItem           bearerAuth  201 object:3         30
   GET     /pets/{petId}                      getPet                 bearerAuth  200 object:11        136
   PATCH   /pets/{petId}                      updatePet              bearerAuth  200 object:11        167
-  DELETE  /pets/{petId}                      deletePet              bearerAuth  204 any              1
+  DELETE  /pets/{petId}                      deletePet *            bearerAuth  204 any              1
   GET     /pets/{petId}/toys                 listPetToys            bearerAuth  200 array<object:3>  28
 
-  17 operations  |  15 need auth  |  1 deprecated  |  2 security schemes  |  total complexity 1517
+  17 operations  ·  15 need auth  ·  1 deprecated  ·  2 security schemes  ·  total complexity 1517
+  * the spec marks 1 operation(s) deprecated
 ```
 
-`--json` 以机器可读的 JSON 给出同样的数据。`--fail-on-deprecated`
-在 spec 带有弃用端点时以 1 退出，这正是你在 CI 里想要的。
+在彩色终端里，方法列按动词着色，`*` 标出被 spec 标记弃用的端点，复杂度达到 150 及以上
+的端点会在 `COMPLEXITY` 列高亮。`--json` 以机器可读的 JSON 给出同样的数据；
+`--fail-on-deprecated` 在 spec 带有弃用端点时以 1 退出，这正是你在 CI 里想要的。
 
 ### 2. 把它跑起来，然后 curl
 
@@ -153,27 +163,10 @@ $ curl -s "http://127.0.0.1:50315/pets/9f3c1c4e-0d1b-4c9e-9d8a-7f6e5d4c3b2a" | p
     "createdAt": "2025-12-10T13:28:54Z",
     "owner": {
         "id": "3e12f6dc-37d3-5dc3-a0fa-4116da1704ed",
-        "email": "alan.turing@example.com",
-        "name": "Smoky Clementine",
-        "phone": "+351 962801287",
-        "marketingOptIn": true,
-        "addresses": [
-            {
-                "line1": "44 Harbour Road",
-                "line2": "bravo alpha",
-                "city": "Ljubljana",
-                "country": "CA"
-            },
-            {
-                "line1": "44 Harbour Road",
-                "line2": "indigo ember",
-                "city": "Gdansk",
-                "postalCode": "8062-611",
-                "country": "NO"
-            }
-        ]
+        ...   (email、name、phone、marketingOptIn 和两个地址，为控制宽度已截断)
     }
-}```
+}
+```
 
 `id` 与路径一致，因为当响应 schema 允许时，服务器会把路径里的标识符回显回去，
 于是客户端请求到的正是它要的那个对象。同一个请求加上 `--seed 42`，每次运行、每台机器
@@ -212,7 +205,8 @@ $ openapi-mock validate --requests examples/requests.log --spec examples/petstor
          query  unknown parameter 'page'
          query  query.status: must be one of 'placed', 'paid', 'shipped', 'cancelled'
 
-  6 requests, 5 contract violations
+  ──────────────────────────────────────────────────────────
+  6 requests, 5 contract violations  ·  3 clean  ·  3 failing
 ```
 
 有错时退出码为 1，所以它能直接塞进 CI。
@@ -236,6 +230,22 @@ $ openapi-mock sample examples/petstore.json --operation getOrder --seed 42
 }
 ```
 
+### 5. 在浏览器里逛一遍
+
+`serve` 还会在 `/__mock` 挂载一个控制台：由服务器渲染出来的单个自包含 HTML 页面，
+没有 CDN、不下载字体、没有构建步骤，所以断网的笔记本上也能用：
+
+![openapi-mock console](docs/console.png)
+
+- 端点按文档自己声明的 tag 分组，边打边筛选；按 `/` 跳到筛选框。每个端点都有自己的
+  URL：`/__mock#/getOrder`。
+- 参数和请求体都用满足 schema 的样例预填好。点 **Send request**，mock 当场作答 ——
+  把 `limit` 改成 `500`，同一个面板就会显示 spec 要求的 `422`。响应面板报告状态码、
+  耗时、大小、响应头和带高亮的 JSON；cURL 预览随着输入实时更新。
+- 控制台的流量不会出现在 `--record` 日志里，也不受 `--latency` 和 `--error-rate`
+  影响，所以在故意慢、故意出错的 mock 上这个页面依然可用。`/__mock/api.json`
+  以 JSON 暴露同一份模型。
+
 ## 工作原理
 
 ```mermaid
@@ -250,13 +260,13 @@ flowchart LR
   G -->|2xx| H[validated JSON payload]
   G -->|4xx| I[RFC 7807 problem+json]
   G --> J[record: requests.log JSONL]
+  G --> L[console: /__mock page + model]
   J --> K[validate: replay against spec]
 ```
 
 **loader** 解析文档并提前拒绝不合格的外层结构，然后把每一个 `$ref` 内联，用一个记录
 已访问引用的栈来保证递归 schema 会终止。路径解析做了记忆化 —— 在 Windows 上一次
-`realpath` 调用大约要 0.8 ms，缓存之后，在仓库自带的示例上把 spec 加载从 111 ms
-降到 8 ms。
+`realpath` 调用大约要 0.8 ms，一份引用了同一个兄弟文件三十次的 spec 否则就要付三十次。
 
 **schema 层**通过叠加分支来展平 `allOf`（边界取交集，required 取并集）并计算复杂度；
 `oneOf`/`anyOf` 的分支按评分挑选，从而挑出最丰富的形状来服务。**生成器**用一个
@@ -267,14 +277,16 @@ schema 解释，所以生成和校验不可能互相矛盾 —— 有一个测�
 
 **服务器**就是 `ThreadingHTTPServer`，再没有别的。路由是对预排序好的操作做线性扫描；
 每个请求都走 `validate` 重放日志时用的那条代码路径，这就是为什么线上返回的 422
-和重放得到的结论总是一致。
+和重放得到的结论总是一致。**控制台**由同一份已解析的 spec 渲染成一个 HTML 字符串，
+模型以转义后的 JSON 内嵌其中：没有模板引擎，没有前端构建，也没有第二份对文档的解读
+会跟着漂移。
 
 ## 设计取舍
 
 **1. 只用标准库，代价是吞吐。** 框架能给我们异步和更高的吞吐，但我们并不需要；
 一份 mock 服务的是一个开发者的浏览器标签页。零运行时依赖意味着 `pip install`
 不会在公司代理后面失败，而且整个工具一个下午就能读完。实测代价：在这台笔记本上
-每个请求 p50 约 3 ms（见下文）—— 相对于敲一个 URL 的时间可以忽略。
+每个请求 p50 约 2 ms（见下文）—— 相对于敲一个 URL 的时间可以忽略。
 
 **2. 确定性优先于多样性。** 每个响应都是
 `(spec, seed, operation)` 的纯函数。我们本可以每次调用都打乱数据，让它看起来“真实”，
@@ -291,6 +303,12 @@ schema 解释，所以生成和校验不可能互相矛盾 —— 有一个测�
 而不是做成半吊子实现。合成不出值的模式会退回到 schema 类型的值，
 而不是假装匹配成功。
 
+**5. 控制台是生成出来的一页，不是前端应用。** 它没有构建步骤、没有打包产物、没有 CDN，
+渲染的就是路由器所用的同一份已解析 spec，所以页面不可能写出一条服务器并不提供的路由。
+spec 里的字符串以转义 JSON 传输，再经 `textContent`（而不是 `innerHTML`）进入 DOM：
+恶意的 `summary` 只是数据，不是标记。代价是没有保存请求历史，也没有代码生成 ——
+那两件事 Swagger UI 和 Scalar 已经做得很好。
+
 ## 性能与基准测试
 
 由 `python benchmarks/run.py` 在 Python 3.12.10 / Windows 上、通过回环地址服务
@@ -299,12 +317,12 @@ schema 解释，所以生成和校验不可能互相矛盾 —— 有一个测�
 
 | 指标 | 数值 |
 | --- | --- |
-| spec 加载（17 个操作，20 次运行取中位数） | 8.08 ms |
-| 单端点，keep-alive（p50 / p95） | 3.23 / 12.17 ms |
-| 模板化路由 `/pets/{petId}`（p50 / p95） | 5.11 / 14.49 ms |
-| 混合端点，keep-alive（p50 / p95） | 5.11 / 13.79 ms |
-| 每次请求的重放校验 | 28.1 us |
-| 每次响应的 payload 生成 | 1.049 ms |
+| spec 加载（17 个操作，20 次运行取中位数） | 6.32 ms |
+| 单端点，keep-alive（p50 / p95） | 2.0 / 14.47 ms |
+| 模板化路由 `/pets/{petId}`（p50 / p95） | 2.73 / 12.39 ms |
+| 混合端点，keep-alive（p50 / p95） | 2.88 / 15.19 ms |
+| 每次请求的重放校验 | 34.8 us |
+| 每次响应的 payload 生成 | 0.722 ms |
 | 混合运行中测到的请求数 | 180 |
 
 数字在基准测试脚本的不同运行之间会小幅浮动；形状不会变。加载一份 17 个操作的 spec
@@ -320,13 +338,14 @@ schema 解释，所以生成和校验不可能互相矛盾 —— 有一个测�
 | 把请求日志当契约检查来重放 | 有（`validate`） | 无 | 无 | 无 |
 | 带复杂度评分的端点表 | 有 | 无 | 无 | 无 |
 | 录制模式 + JSONL 日志 | 有 | 无 | 部分 | 有 |
-| GUI | 无 | 部分 | 有 | 无 |
+| 浏览器控制台（搜索、试调、示例） | 有，在 `/__mock` | 部分 | 有，桌面应用 | 无 |
 | 跨文件的动态 `$ref` 与循环引用 | 有 | 有 | 有 | 有 |
 | 对着真实 API 做代理/录制 | 无 | 有 | 有 | 有 |
 
-Prism 和 Mockoon 更成熟，也做了我们没做的事（代理真实流量、
-GUI、请求匹配 DSL）。WireMock 的有状态模型丰富得多。openapi-mock
-用这些东西换来了零依赖的安装、确定性的输出，以及一条命令同时负责服务和审计。
+Prism 和 Mockoon 更成熟，也做了我们没做的事（代理真实流量、完整的桌面应用、
+请求匹配 DSL）。WireMock 的有状态模型丰富得多。openapi-mock
+用这些东西换来了零依赖的安装、确定性的输出、随服务器一起交付的控制台，
+以及一条命令同时负责服务和审计。
 
 ## 路线图
 
@@ -336,24 +355,16 @@ GUI、请求匹配 DSL）。WireMock 的有状态模型丰富得多。openapi-mo
 - 按端点覆盖状态码，用于测试错误态。
 - 更大的 JSON-Schema 子集（`not`、`if`/`then`、`discriminator`）。
 
-v1.0 有意省略的内容（认证强制、multipart 校验、响应头、
-持久化）记录在 [docs/ROADMAP.md](docs/ROADMAP.md)。架构在
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；每一个 flag 和每个退出码都记录在
-[docs/CLI.md](docs/CLI.md)。
-
-## 退出码
-
-| 退出码 | 含义 |
-| --- | --- |
-| 0 | 成功，没有需要报告的内容 |
-| 1 | 有发现：命中弃用端点（`--fail-on-deprecated`）或存在契约违规 |
-| 2 | 用法错误：spec 读不了、flag 值非法、日志格式错误、端口被占用 |
+有意省略的内容（认证强制、multipart 校验、响应头、持久化）记录在
+[docs/ROADMAP.md](docs/ROADMAP.md)，架构在
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，每一个 flag、退出码（0 成功、1 有发现、
+2 用法错误）和控制台路由都记录在 [docs/CLI.md](docs/CLI.md)。
 
 ## 开发
 
 ```bash
 pip install -e ".[dev]"
-pytest -q                  # 139 tests, no network, ~5 s
+pytest -q                  # 170 tests, no network, ~4 s
 ruff check .               # clean at line length 100
 python benchmarks/run.py   # regenerates benchmarks/results.json
 ```
@@ -368,7 +379,9 @@ CLI 参考、路线图）。
 
 `docs/screenshot.png` 是
 `python -m openapi_mock summary examples/petstore.json` 的真实终端截图 ——
-重跑那条命令，你自己的 shell 里会得到同样的表格。
+重跑那条命令，你自己的 shell 里会得到同样的表格。`docs/console.png` 是在
+`serve examples/petstore.json --seed 42` 下打开 `/__mock#/getOrder` 的控制台截图，
+由 Chromium 截取；`docs/screenshot-validate.png` 是同一次 `validate` 的终端截图。
 
 ## 参与贡献
 

@@ -1,7 +1,8 @@
 # Architecture
 
-openapi-mock is five layers with one-way dependencies. Each layer is a module you
-can read in a sitting, and the arrow never points backwards.
+openapi-mock is six layers with one-way dependencies. Each layer is a module you
+can read in a sitting, and the arrow never points backwards. `console.py` sits beside
+`report.py`: both read the resolved spec, neither is read by anything below them.
 
 ```
             +-----------------------------+
@@ -50,8 +51,8 @@ the walk carries a stack of `(base_dir, ref)` pairs, so a recursive schema such 
 `Node.child -> Node` terminates with a cycle marker instead of recursing forever.
 Remote refs are refused explicitly, because the tool is offline by design. Path
 resolution is memoised: on Windows one `realpath` call costs about 0.8 ms, and a
-30-ref spec would otherwise pay it 30 times. Adding that cache took spec load from
-111 ms to 8 ms on the bundled example (see `benchmarks/results.json`).
+30-ref spec would otherwise pay it 30 times. `benchmarks/run.py` measures the
+resulting spec load; current numbers are in `benchmarks/results.json`.
 
 After resolution, every path item becomes an `Operation`: method, path, merged
 parameters (an operation-level parameter overrides a path-level one with the same
@@ -116,3 +117,24 @@ so `--error-rate` does not change generated payloads for a given seed. With
 out with the generated skeleton so `readOnly` fields exist, and the path
 identifier is echoed back on `GET /collection/{id}` so a client sees the object it
 asked for.
+
+The console routes (`/__mock`, `/__mock/api.json`) are matched before latency and
+fault injection and are skipped by the `--record` writer: the console is a view of
+the mock, not traffic through it. The model and page are built on first request and
+cached on the server instance.
+
+## 6. Console (`console.py`)
+
+`build_payload()` turns the resolved spec into one JSON model: spec metadata, the
+summary stats, security schemes, and per operation its parameters, request body and
+declared responses — each prefilled with an example produced by the same
+`Generator` and checked by the same `validator` the server uses. A parameter
+prefers an explicit `default`, then `example`, then a generated value, so the
+try-it form sends requests the spec accepts.
+
+`render_console_html()` wraps that model in a single HTML document: CSS and
+vanilla JavaScript inline, the model embedded in a `<script type="application/json">`
+block with `<`, `>` and `&` escaped, and no external asset of any kind. In the
+browser every string that came from the spec is written through `textContent`,
+never `innerHTML`, so a hostile title or summary cannot become markup; the JSON
+response viewer builds its coloured tokens from text nodes for the same reason.

@@ -14,6 +14,7 @@ import threading
 from collections.abc import Sequence
 
 from . import __version__, colors
+from .console import CONSOLE_PATH, console_flags
 from .errors import MockError, UsageError
 from .generate import Generator
 from .loader import Spec, load_spec
@@ -26,6 +27,8 @@ EPILOG = """examples:
   openapi-mock serve petstore.json --port 8787 --latency 50 --seed 42
   openapi-mock validate --requests requests.log --spec petstore.json
   openapi-mock sample petstore.json --operation listPets
+
+`serve` also opens a browser console at http://127.0.0.1:8787/__mock
 """
 
 
@@ -233,25 +236,34 @@ def _serve(args: argparse.Namespace) -> int:
 
 
 def _banner(spec: Spec, config: ServerConfig, url: str) -> None:
-    print(colors.bold("openapi-mock") + colors.dim("  " + spec.title + " v" + spec.version))
-    print(colors.dim("  " + str(len(spec.operations)) + " operations from " + spec.path))
-    extras = []
+    """What a human sees after `serve` starts: where to point a client and a browser."""
+    print()
+    print(
+        "  "
+        + colors.bold("openapi-mock")
+        + colors.dim("  ·  ")
+        + colors.bold(spec.title + " v" + spec.version)
+        + colors.dim("  ·  OpenAPI " + spec.openapi_version)
+    )
+    print("  " + colors.dim(str(len(spec.operations)) + " operations from " + spec.path))
+    extras = console_flags(
+        seed=config.seed,
+        latency_ms=config.latency_ms,
+        error_rate=config.error_rate,
+        stateful=config.stateful,
+        cors=config.cors,
+    )
     if config.seed:
-        extras.append("seed " + str(config.seed))
-    if config.latency_ms:
-        extras.append("latency " + str(config.latency_ms) + "ms")
-    if config.error_rate:
-        extras.append("error-rate " + str(config.error_rate))
-    if config.stateful:
-        extras.append("stateful")
-    if config.cors:
-        extras.append("cors")
+        extras.insert(0, "seed " + str(config.seed))
     if extras:
-        print(colors.dim("  " + "  ".join(extras)))
-    print("  " + colors.cyan(url))
+        print("  " + colors.dim("  ·  ".join(extras)))
+    print()
+    print("  " + colors.dim("mock".ljust(9)) + colors.cyan(url))
+    print("  " + colors.dim("console".ljust(9)) + colors.cyan(url + CONSOLE_PATH))
+    print()
     for key in list(spec.operations[:6]):
         print(
-            "    "
+            "  "
             + colors.method(key.method)
             + " "
             + url
@@ -259,7 +271,8 @@ def _banner(spec: Spec, config: ServerConfig, url: str) -> None:
             + colors.dim("  -> " + key.operation_id)
         )
     if len(spec.operations) > 6:
-        print(colors.dim("    ... " + str(len(spec.operations) - 6) + " more"))
+        print(colors.dim("  ... " + str(len(spec.operations) - 6) + " more"))
+    print()
     print(colors.dim("  ctrl-c to stop"))
     print()
     sys.stdout.flush()

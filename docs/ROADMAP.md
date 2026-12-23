@@ -1,6 +1,23 @@
 # Roadmap
 
-What shipped in v1.0, what was deliberately left out, and why.
+What shipped so far, what was deliberately left out, and why.
+
+## Shipped in v1.1
+
+- Browser console at `/__mock` and `/__mock/api.json`: searchable endpoint list
+  grouped by tag, try-it form prefilled from schema examples, live response panel
+  with status, timing, size, headers and highlighted JSON, cURL preview, generated
+  example responses and the declared responses of every operation. One
+  self-contained HTML page, no CDN, no build step; spec strings never reach the DOM
+  as markup.
+- Console traffic is exempt from `--latency`, `--error-rate` and `--record`.
+- `summary` output reworked: coloured methods, box-drawing rule, a `*` marker and
+  footnote for deprecated operations, colour-banded complexity, a stat strip.
+- `validate` output reworked: clean/failing counts, rule line, coloured verdicts.
+- `serve` banner reworked: mock URL, console URL and active flags on their own
+  lines.
+- YAML tests no longer depend on PyYAML being installed: the suite passes in both
+  configurations.
 
 ## Shipped in v1.0
 
@@ -51,12 +68,14 @@ These are honest omissions, not forgotten work.
 ## Next steps (in the order we would do them)
 
 1. `--store path.json` for `--stateful`, so a fixture can survive a restart.
-2. Enforce `apiKey` and `http bearer` schemes behind a `--auth enforce`
+2. Console: save the request in the form as a fixture file, and replay a
+   `--record` log inside the page.
+3. Enforce `apiKey` and `http bearer` schemes behind a `--auth enforce`
    flag (default stays permissive).
-3. `--watch spec.json`: reload the document when it changes, keeping the port.
-4. Response-selection flags: `--status 404` and per-endpoint overrides from a small
+4. `--watch spec.json`: reload the document when it changes, keeping the port.
+5. Response-selection flags: `--status 404` and per-endpoint overrides from a small
    YAML file, so a frontend engineer can test error states on demand.
-5. Record a fixture *file* (a directory of per-operation JSON payloads) rather than
+6. Record a fixture *file* (a directory of per-operation JSON payloads) rather than
    a request log, for teams that want to commit mocked responses.
-6. Raise the validator to a larger JSON Schema subset (`not`, `if`/`then`,
+7. Raise the validator to a larger JSON Schema subset (`not`, `if`/`then`,
    `discriminator`) once a real spec forces it.

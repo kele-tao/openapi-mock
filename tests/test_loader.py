@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import importlib.util
 import json
 import pathlib
 
@@ -175,7 +176,7 @@ def test_recursive_ref_does_not_hang(tmp_path: pathlib.Path) -> None:
 
 
 def test_yaml_spec_loads(tmp_path: pathlib.Path) -> None:
-    pytest.importorskip("yaml")
+    """A .yaml spec loads when PyYAML is installed; otherwise the error says how to get it."""
     path = tmp_path / "spec.yaml"
     path.write_text(
         "openapi: 3.0.3\n"
@@ -189,12 +190,37 @@ def test_yaml_spec_loads(tmp_path: pathlib.Path) -> None:
         "          description: ok\n",
         encoding="utf-8",
     )
+    if importlib.util.find_spec("yaml") is None:
+        with pytest.raises(SpecError, match="PyYAML is not installed"):
+            load_spec(path)
+        return
     spec = load_spec(path)
     assert spec.title == "Yaml API"
     assert spec.operations[0].path == "/things"
 
 
-def test_parse_document_detects_yaml_by_extension() -> None:
+def test_parse_document_detects_yaml_by_extension(monkeypatch) -> None:
+    """The extension decides the parser, whatever the first character looks like."""
+    import builtins
+
+    real_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):
+        if name == "yaml":
+            raise ImportError("no yaml")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    with pytest.raises(SpecError, match="looks like YAML"):
+        parse_document("openapi: [3.0.3\n", "broken.yaml")
+
+
+def test_parse_document_reports_invalid_yaml() -> None:
+    """Broken YAML reports a line/column; without PyYAML it reports the missing extra."""
+    if importlib.util.find_spec("yaml") is None:
+        with pytest.raises(SpecError, match="PyYAML is not installed"):
+            parse_document("openapi: [3.0.3\n", "broken.yaml")
+        return
     with pytest.raises(SpecError, match="invalid YAML"):
         parse_document("openapi: [3.0.3\n", "broken.yaml")
 

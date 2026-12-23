@@ -4,6 +4,39 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-23
+
+Adds a built-in browser console and reworks the terminal output.
+
+### Added
+
+- Web console at `/__mock` (and its model at `/__mock/api.json`): endpoint list
+  grouped by the document's tags with live filtering, a try-it form prefilled from
+  schema examples, parameter and request-body inputs, cURL preview, a response panel
+  with status, timing, size, headers and highlighted JSON, generated example
+  responses, and the declared responses of every operation. One self-contained HTML
+  page: no CDN, no build step, no third-party script.
+- `/__mock#/<operationId>` addresses an endpoint directly; `/` focuses the filter.
+- Console requests bypass `--latency`, `--error-rate` and `--record`.
+- `openapi_mock.console`: `build_payload`, `render_console_html`, `type_label`,
+  `example_value`, `stringify`, `console_flags`.
+
+### Changed
+
+- `serve` banner: spec header, mock and console URLs on their own lines, flags on
+  one line, endpoints below.
+- `summary`: coloured method column, box-drawing rule under the header, coloured
+  "hot" complexity (150 and above), a `*` marker plus footnote for deprecated
+  operations, and a stat strip with bold numbers.
+- `validate`: verdict colours, a rule above the summary, and clean/failing counts.
+- `report.response_schema_of` is public (was `_response_schema_of`), so the
+  console reads response schemas through the same helper as the summary table.
+- `colors.method_name` colours a verb without the log padding.
+- Tests: 170 (was 139). `test_yaml_spec_loads` and the invalid-YAML test now run
+  in both environments — with PyYAML and without it — instead of one skipping and
+  one failing when the optional extra is absent.
+- Benchmarks refreshed on the same harness (`benchmarks/results.json`).
+
 ## [1.0.0] - 2026-11-23
 
 First public release.

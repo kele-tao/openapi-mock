@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Callable
 
 _enabled = False
 
@@ -83,8 +84,8 @@ def status(code: int) -> str:
     return green(text)
 
 
-def method(verb: str) -> str:
-    colours = {
+def _method_painter(verb: str) -> Callable[[str], str]:
+    colours: dict[str, Callable[[str], str]] = {
         "GET": green,
         "POST": blue,
         "PUT": yellow,
@@ -93,5 +94,14 @@ def method(verb: str) -> str:
         "OPTIONS": dim,
         "HEAD": dim,
     }
-    fn = colours.get(verb.upper(), bold)
-    return fn(verb.upper().ljust(6))
+    return colours.get(verb.upper(), bold)
+
+
+def method(verb: str) -> str:
+    """A verb padded to six columns: the access log and the banner align on it."""
+    return _method_painter(verb)(verb.upper().ljust(6))
+
+
+def method_name(verb: str) -> str:
+    """A verb coloured by verb without the log padding, for table cells."""
+    return _method_painter(verb)(verb.upper())

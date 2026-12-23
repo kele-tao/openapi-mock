@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openapi-mock"
-version = "1.0.0"
-description = "Serve a contract-valid, deterministic mock API from any OpenAPI 3 spec: schema-aware fake data, request validation, latency/error injection and request replay checks."
+version = "1.1.0"
+description = "Serve a contract-valid, deterministic mock API from any OpenAPI 3 spec: schema-aware fake data, a built-in browser console, request validation, latency/error injection and request replay checks."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -38,6 +38,11 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# console.py carries the console's HTML/CSS/JS template: template lines follow
+# their own formatting, the Python around them stays under the 100 column limit.
+"src/openapi_mock/console.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

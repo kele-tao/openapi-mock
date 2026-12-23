@@ -22,10 +22,14 @@ from pathlib import Path
 from typing import Any
 
 from . import colors
+from .console import CONSOLE_API_PATH, CONSOLE_PATH, build_payload, render_console_html
 from .generate import Generator
 from .loader import Operation, Spec
 from .requests import Record, Violation, check_record, parse_url, response_schema
 from .validator import validate
+
+# Paths owned by the built-in console; they win over a spec route of the same name.
+CONSOLE_PATHS = frozenset({CONSOLE_PATH, CONSOLE_PATH + "/", CONSOLE_API_PATH})
 
 
 @dataclass
@@ -97,7 +101,7 @@ class MockHandler(BaseHTTPRequestHandler):
     """One handler instance per request; shared state lives on the server."""
 
     protocol_version = "HTTP/1.1"
-    server_version = "openapi-mock/1.0"
+    server_version = "openapi-mock/1.1"
     config: ServerConfig
 
     def log_message(self, format: str, *args: Any) -> None:
@@ -182,18 +186,44 @@ class MockHandler(BaseHTTPRequestHandler):
     def _dispatch(self, method: str) -> None:
         started = time.perf_counter()
         path, query = parse_url(self.path)
-        if self.config.latency_ms > 0:
-            # Sleep before answering: a delay applied after the response body is
-            # already on the wire is not observable by the client.
-            time.sleep(self.config.latency_ms / 1000.0)
         status = 500
         try:
-            status = self._handle(method, path, query)
+            if path in CONSOLE_PATHS:
+                # The console answers before latency and fault injection, so the page
+                # stays usable while the mock is deliberately slow or failing. Console
+                # traffic is never written to --record: it is not part of the API.
+                status = self._handle_console(method, path)
+            else:
+                if self.config.latency_ms > 0:
+                    # Sleep before answering: a delay applied after the response body is
+                    # already on the wire is not observable by the client.
+                    time.sleep(self.config.latency_ms / 1000.0)
+                status = self._handle(method, path, query)
         except (BrokenPipeError, ConnectionResetError):
             status = 499
         finally:
             elapsed = (time.perf_counter() - started) * 1000.0
             self._log(method, self.path, status, elapsed)
+
+    def _handle_console(self, method: str, path: str) -> int:
+        """Serve the built-in web console and the JSON model behind it."""
+        if method not in ("GET", "HEAD"):
+            self._send_problem(405, "Method Not Allowed", "the console only answers GET")
+            return 405
+        payload, page = self.server.console()
+        if path == CONSOLE_API_PATH:
+            self._send_json(200, payload, {"Cache-Control": "no-store"})
+            return 200
+        raw = page.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self._apply_cors()
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(raw)
+        return 200
 
     def _log(self, method: str, target: str, status: int, elapsed: float) -> None:
         if not self.config.verbose:
@@ -451,9 +481,33 @@ class MockServer(ThreadingHTTPServer):
     def __init__(self, address: tuple[str, int], config: ServerConfig) -> None:
         self.config = config
         self.state_store = StateStore()
+        self._console_lock = threading.Lock()
+        self._console_payload: dict[str, Any] | None = None
+        self._console_html: str | None = None
         super().__init__(address, _make_handler(config))
         host, port = self.server_address[0], self.server_address[1]
         self.base_url = "http://" + str(host) + ":" + str(port)
+
+    def console(self) -> tuple[dict[str, Any], str]:
+        """The console model and page, built on first use and cached afterwards.
+
+        Building is eager enough to be simple and lazy enough that a server nobody
+        opens in a browser pays nothing for it.
+        """
+        with self._console_lock:
+            if self._console_payload is None or self._console_html is None:
+                config = self.config
+                self._console_payload = build_payload(
+                    config.spec,
+                    base_url=self.base_url,
+                    seed=config.seed,
+                    latency_ms=config.latency_ms,
+                    error_rate=config.error_rate,
+                    stateful=config.stateful,
+                    cors=config.cors,
+                )
+                self._console_html = render_console_html(self._console_payload)
+            return self._console_payload, self._console_html
 
 
 def _make_handler(config: ServerConfig) -> type[MockHandler]:

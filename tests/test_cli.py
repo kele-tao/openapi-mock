@@ -162,7 +162,7 @@ def test_version_flag(capsys) -> None:
         main(["--version"])
     assert info.value.code == 0
     captured = capsys.readouterr()
-    assert "openapi-mock 1.0.0" in captured.out
+    assert "openapi-mock 1.1.0" in captured.out
 
 
 def test_module_entry_point_help() -> None:
